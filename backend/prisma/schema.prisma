@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Severity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum IncidentStatus {
+  OPEN
+  INVESTIGATING
+  RESOLVED
+}
+
+model Incident {
+  id                String         @id @default(uuid())
+  title             String         @db.VarChar(255)
+  filename          String
+  severity          Severity
+  status            IncidentStatus @default(OPEN)
+  summary           String         @db.Text
+  rootCause         String         @db.Text @map("root_cause")
+  recommendation    String         @db.Text @default("")
+  mttrMinutes       Int            @default(0) @map("mttr_minutes")
+  errorRate         Int            @default(0) @map("error_rate")
+  affectedEndpoints String[]       @map("affected_endpoints")
+  eventTypeCounts   Json           @default("{}") @map("event_type_counts")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  timelineEvents   TimelineEvent[]
+  impactedServices ImpactedService[]
+  chatMessages     ChatMessage[]
+
+  @@map("incidents")
+}
+
+model TimelineEvent {
+  id          String    @id @default(uuid())
+  incidentId  String    @map("incident_id")
+  timestamp   DateTime
+  description String    @db.Text
+  eventType   String    @map("event_type")
+  serviceName String?   @map("service_name")
+  severity    Severity?
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@map("timeline_events")
+}
+
+model ImpactedService {
+  id         String  @id @default(uuid())
+  incidentId String  @map("incident_id")
+  name       String
+  impact     String?
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@map("impacted_services")
+}
+
+model ChatMessage {
+  id         String   @id @default(uuid())
+  incidentId String   @map("incident_id")
+  role       String   // "user" | "assistant"
+  content    String   @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@map("chat_messages")
+}
